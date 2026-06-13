@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <title>華語生詞學習閃卡 - 同步版</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --bg-color: #f5f7fa;
+            --card-width: 380px;
+            --card-height: calc(100vh - 160px); 
+            --sentence-box-bg: #f0f4f8; 
+        }
+        * { box-sizing: border-box; }
+        body {
+            font-family: "標楷體", "BiauKai", "DFKai-SB", "Kaiti", "SimSun", serif;
+            background-color: var(--bg-color);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            height: 100vh; margin: 0; overflow: hidden; 
+        }
+        .container { perspective: 1000px; width: var(--card-width); max-width: 95vw; }
+        .flashcard {
+            width: 100%; height: var(--card-height); min-height: 500px; 
+            position: relative; transform-style: preserve-3d;
+            transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            cursor: pointer; box-shadow: 0 10px 40px rgba(0,0,0,0.12); border-radius: 24px;
+        }
+        .flashcard.flipped { transform: rotateY(180deg); }
+        .card-face {
+            position: absolute; width: 100%; height: 100%; backface-visibility: hidden;
+            display: flex; flex-direction: column; align-items: center;
+            border-radius: 24px; background: white; padding: 20px 15px; text-align: center; overflow: hidden;
+        }
+        .card-front { justify-content: center; color: #333; }
+        .front-main-text { font-size: 80px; line-height: 1; }
+        .audio-icon-front { font-size: 28px; color: var(--primary-color); margin-top: 35px; border: 1px solid var(--primary-color); width: 60px; height: 60px; display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: background 0.2s; }
+        .audio-icon-front:hover { background-color: #f0f7ff; }
+        
+        .card-back { transform: rotateY(180deg); justify-content: flex-start; }
+        .word-main { font-size: 32px; color: var(--primary-color); margin-bottom: 2px; }
+        
+        .pinyin { 
+            font-family: "Segoe UI", "Arial", "Lucida Sans Unicode", sans-serif;
+            font-size: 20px; 
+            color: #1a252f; 
+            margin-bottom: 5px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+        }
+        
+        .pos { font-size: 11px; color: #fff; background: #e67e22; padding: 2px 10px; border-radius: 10px; display: inline-block; margin-bottom: 5px; font-weight: bold; }
+        .image-display-box { width: 100%; height: 180px; margin: 5px 0; border-radius: 12px; overflow: hidden; background: #fff; display: flex; align-items: center; justify-content: center; border: 1px solid #eee; }
+        .image-display-box img { width: 100%; height: 100%; object-fit: contain; }
+        .english-word { font-size: 17px; font-weight: bold; margin: 3px 0; color: #444; font-family: sans-serif; }
+        .sentence-box { background: var(--sentence-box-bg); padding: 12px; border-radius: 15px; text-align: left; width: 100%; flex-grow: 1; overflow-y: auto; margin-top: 5px; }
+        .sentence-item { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid #e0e6ed; }
+        .sentence-cn { font-size: 19px; line-height: 1.3; color: #000; font-weight: bold; }
+        .sentence-en { font-size: 14px; color: #444; margin-bottom: 3px; font-weight: 500; font-family: sans-serif; }
+        
+        .sentence-pinyin { 
+            font-family: "Segoe UI", "Arial", "Lucida Sans Unicode", sans-serif;
+            font-size: 15px; 
+            color: #1a252f; 
+            font-style: normal;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin-top: 2px;
+        }
+        
+        .controls { margin-top: 15px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+        button { padding: 10px 18px; font-size: 15px; border-radius: 50px; border: none; background-color: var(--primary-color); color: white; cursor: pointer; font-family: "標楷體"; }
+        #randomBtn { background-color: #27ae60; }
+        .audio-btn { background: none; color: var(--primary-color); border: 1px solid var(--primary-color); padding: 4px 10px; font-size: 11px; margin: 2px 0; border-radius: 8px; cursor: pointer; }
+        .progress { margin-top: 8px; font-size: 13px; color: #777; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="flashcard" id="card">
+            <div class="card-face card-front" onclick="flipCard()">
+                <div class="front-main-text" id="front-text">載入中...</div>
+                <div class="audio-icon-front" onclick="event.stopPropagation(); playCurrentWord()">🔊</div>
+            </div>
+            <div class="card-face card-back" onclick="flipCard()">
+                <div class="word-info-top">
+                    <div class="word-main" id="back-word">詞</div>
+                    <div class="pinyin" id="back-pinyin">pīnyīn</div>
+                    <div class="pos" id="back-pos">POS</div>
+                    <div><button class="audio-btn" id="word-audio-btn">🔊 Speak Word</button></div>
+                </div>
+                <div class="image-display-box"><img id="back-img" src="" alt="背面圖片"></div>
+                <div class="english-word" id="back-en-word">english</div>
+                <div class="sentence-box" id="sentence-container"></div>
+            </div>
+        </div>
+    </div>
+    <div class="controls">
+        <button id="prevBtn" onclick="prevCard()">上一張</button>
+        <button id="randomBtn" onclick="shuffleCards()">Shuffle</button>
+        <button id="nextBtn" onclick="nextCard()">下一張</button>
+    </div>
+    <div class="progress" id="progress">1 / 10</div>
+
+    <script>
+        let vocabulary = [
+            { trad: "華語", simp: "华语", pinyin: "Huáyǔ", pos: "N", en: "Chinese language", img: "華語", prompt: "水彩插畫風，一本精美的華語教科書，背景有毛筆和墨水，溫暖色調。畫面中央上方是「華語」的標楷體大字。", sentences: [{ cn: "我現在正在學華語。", py: "Wǒ xiànzài zhèngzài xué Huáyǔ.", en: "I am learning Chinese right now." }] },
+            { trad: "請問", simp: "请问", pinyin: "qǐngwèn", pos: "Phr", en: "May I ask you... / Excuse me....", img: "請問", prompt: "水彩插畫風，一位學生手裡拿著一本精美的書，禮貌地微笑著詢問旁邊的同學。畫面中央上方是「請問」的標楷體大字。", sentences: [{ cn: "請問，這本書是你的嗎？", py: "Qǐngwèn, zhè běn shū shì nǐ de ma?", en: "Excuse me, is this book yours?" }] },
+            { trad: "接", simp: "-", pinyin: "jiē", pos: "V", en: "to pick sb up", img: "接", prompt: "水彩插畫風，一位家長在溫馨的學校校門口迎接放學的弟弟。畫面中央上方是「接」的標楷體大字。", sentences: [{ cn: "我下午要去學校接弟弟。", py: "Wǒ xiàwǔ yào qù xuéxiào jiē dìdi.", en: "I am going to school to pick up my younger brother this afternoon." }] },
+            { trad: "先生", simp: "-", pinyin: "xiānshēng", pos: "N", en: "Mr.", img: "先生", prompt: "水彩插畫風，一位身穿西裝、氣質溫和的男士正一邊微笑一邊喝著熱茶。畫面中央上方是「先生」的標楷體大字。", sentences: [{ cn: "王先生喜歡喝烏龍茶。", py: "Wáng xiānshēng xǐhuān hē wūlóngchá.", en: "Mr. Wang likes to drink Oolong tea." }] },
+            { trad: "叫", simp: "-", pinyin: "jiào", pos: "Vst", en: "to be called", img: "叫", prompt: "水彩插畫風，一位年輕男子在黑板前微笑着向大家自我介紹。畫面中央上方是「叫」的標楷體大字。", sentences: [{ cn: "我叫邱安生。", py: "Wǒ jiào Qiū Ānshēng.", en: "My name is Qiu Ansheng." }] },
+            { trad: "歡迎", simp: "欢迎", pinyin: "huānyíng", pos: "V", en: "welcome", img: "歡迎", prompt: "水彩插畫風，台灣機場的歡迎大門，背景有台北101與天燈。畫面中央上方是「歡迎」的標楷體大字。", sentences: [{ cn: "歡迎你們來台灣玩！", py: "Huānyíng nǐmen lái Táiwān wán!", en: "Welcome to Taiwan!" }] },
+            { trad: "來", simp: "来", pinyin: "lái", pos: "V", en: "to come", img: "來", prompt: "水彩插畫風，朋友們微笑著走向一棟漂亮的房子。畫面中央上方是「來」的標楷體大字。", sentences: [{ cn: "他們明天早上來我家。", py: "Tāmen míngtiān zǎoshàng lái wǒ jiā.", en: "They will come to my house tomorrow morning." }] },
+            { trad: "咖啡", simp: "-", pinyin: "kāfēi", pos: "N", en: "coffee", img: "咖啡", prompt: "水彩插畫風，溫馨的咖啡廳桌上同時放著一杯熱咖啡與一杯精緻的茶，讓人做選擇。畫面中央上方是「咖啡」的標楷體大字。", sentences: [{ cn: "你想喝咖啡還是茶？", py: "Nǐ xiǎng hē kāfēi háishi chá?", en: "Do you want to drink coffee or tea?" }] },
+            { trad: "茶", simp: "-", pinyin: "chá", pos: "N", en: "Tea", img: "茶", prompt: "水彩插畫風，一個精緻的陶瓷茶杯裡盛著清澈透明的琥珀色烏龍茶。畫面中央上方是「茶」的標楷體大字。", sentences: [{ cn: "台灣的烏龍茶很好喝。", py: "Táiwān de wūlóngchá hěn hǎohē.", en: "Taiwan's Oolong tea tastes very good." }] },
+            { trad: "臺灣", simp: "台湾", pinyin: "Táiwān", pos: "N", en: "Taiwan", img: "臺灣", prompt: "水彩插畫風，一位學生拖著行李箱，滿懷期待地看著台灣的地圖與風景。畫面中央上方是「臺灣」的標楷體大字。", sentences: [{ cn: "我今年八月要去台灣學中文。", py: "Wǒ jīnnián bāyuè yào qù Táiwān xué Zhōngwén.", en: "I am going to Taiwan to learn Chinese this August." }] },
+            { trad: "日本", simp: "-", pinyin: "Rìběn", pos: "N", en: "Japan", img: "日本", prompt: "水彩插畫風，精緻的日式木桌上擺著一碗熱氣騰騰的烏龍麵和幾貫新鮮的壽司，風格溫馨。畫面中央上方是「日本」的標楷體大字。", sentences: [{ cn: "日本的烏龍麵和壽司很好吃。", py: "Rìběn de wūlóngmiàn hàn shòusī hěn hǎochī.", en: "Japan's udon noodles and sushi are very delicious." }] },
+            { trad: "請進", simp: "请进", pinyin: "qǐng jìn", pos: "Phr", en: "Please come in!", img: "請進", prompt: "水彩插畫風，主人微笑著打開家門做出歡迎的手勢，並引導客人到沙發請坐。畫面中央上方是「請進」的標楷體大字。", sentences: [{ cn: "王小姐，請進，請坐。", py: "Wáng xiǎojiě, qǐng jìn, qǐng zuò.", en: "Miss Wang, please come in, please take a seat." }] },
+            { trad: "漂亮", simp: "-", pinyin: "piàoliàng", pos: "Vs", en: "pretty", img: "漂亮", prompt: "水彩插畫風，雙手拿著一張色彩鮮豔、風景明媚的精美洗印相片。畫面中央上方是「漂亮」的標楷體大字。", sentences: [{ cn: "這張照片非常漂亮。", py: "Zhè zhāng zhàopiàn fēicháng piàoliàng.", en: "This photo is very pretty." }] },
+            { trad: "坐", simp: "-", pinyin: "zuò", pos: "Vi", en: "to sit", img: "坐", prompt: "水彩插畫風，舒適的客廳沙發，主人禮貌地請客人喝茶或咖啡。畫面中央上方是「坐」的標楷體大字。", sentences: [{ cn: "請坐，請問你要喝茶還是咖啡？", py: "Qǐng zuò, qǐngwèn nǐ yào hē chá háishi kāfēi?", en: "Please sit, excuse me, do you want to drink tea or coffee?" }] },
+            { trad: "照片", simp: "-", pinyin: "zhàopiàn", pos: "N", en: "photo", img: "照片", prompt: "水彩插畫風，木質牆壁上掛著幾張溫馨的家庭相片。畫面中央上方是「照片」的標楷體大字。", sentences: [{ cn: "我家有很多照片。", py: "Wǒ jiā yǒu hěnduō zhàopiàn.", en: "There are many photos in my house." }] },
+            { trad: "照相", simp: "-", pinyin: "zhàoxiàng", pos: "V-sep", en: "to take a photo", img: "照相", prompt: "水彩插畫風，幾位好朋友在美麗的風景前聚在一起，開心舉起相機互相比YA照相。畫面中央上方是「照相」的標楷體大字。", sentences: [{ cn: "我們都很喜歡照相。", py: "Wǒmen dōu hěn xǐhuān zhàoxiàng.", en: "We all like taking photos." }] },
+            { trad: "張", simp: "张", pinyin: "zhāng", pos: "M", en: "measure word for flat objects", img: "張", prompt: "水彩插畫風，木質桌面上整齊地擺放著三張精美的沖印照片。畫面中央上方是「張」的標楷體大字。", sentences: [{ cn: "這裡有三張照片。", py: "Zhèli yǒu sān zhāng zhàopiàn.", en: "There are three photos here." }] },
+            { trad: "幾", simp: "几", pinyin: "jǐ", pos: "N/Det", en: "how many", img: "幾", prompt: "水彩插畫風，溫馨的客廳裡，一個人正看著一幅溫暖的家庭全家福，上方帶有淡淡的數字問號。畫面中央上方是「幾」的標楷體大字。", sentences: [{ cn: "請問，你家有幾個人？", py: "Qǐngwèn, nǐ jiā yǒu jǐ ge rén?", en: "Excuse me, how many people are there in your family?" }] },
+            { trad: "伯母", simp: "-", pinyin: "bómǔ", pos: "N", en: "aunt (polite term for a friend's mother)", img: "伯母", prompt: "水彩插畫風，一位和藹可親的中年女性在廚房做點心。畫面中央上方是「伯母」的標楷體大字。", sentences: [{ cn: "伯母，祝您週末快樂！", py: "Bómǔ, zhù nín zhōumò kuàilè!", en: "Auntie, wish you a happy weekend!" }] },
+            { trad: "兄弟", simp: "-", pinyin: "xiōngdì", pos: "N", en: "brothers", img: "兄弟", prompt: "水彩插畫風，一個可愛的小男孩拉著他年幼的小妹妹在草地上玩耍，展現只有妹妹的情景。畫面中央上方是「兄弟」的標楷體大字。", sentences: [{ cn: "他們兩個是兄弟。", py: "Tāmen liǎng ge shì xiōngdì.", en: "The two of them are brothers." }] },
+            { trad: "週末", simp: "周末", pinyin: "zhōumò", pos: "N", en: "weekend", img: "週末", prompt: "水彩插畫風，週末陽光明媚的公園操場上，人們正在跑步、打球做運動。畫面中央上方是「週末」的標楷體大字。", sentences: [{ cn: "你週末常常做什麼運動？", py: "Nǐ zhōumò chángcháng zuò shénme yùndòng?", en: "What sports do you often do on weekends?" }] },
+            { trad: "運動", simp: "运动", pinyin: "yùndòng", pos: "Vi", en: "to exercise", img: "運動", prompt: "水彩插畫風，一個人在晨光下的公園跑道上跑步。畫面中央上方是「運動」的標楷體大字。", sentences: [{ cn: "運動對身體很好。", py: "Yùndòng duì shēntǐ hěn hǎo.", en: "Exercising is very good for the body." }] },
+            { trad: "打", simp: "-", pinyin: "dǎ", pos: "V", en: "to play (ball games with hands)", img: "打", prompt: "水彩插畫風，校園體育館或操場上，哥哥與朋友們打球的熱鬧場景。畫面中央上方是「打」的標楷體大字。", sentences: [{ cn: "哥哥下午在學校打球。", py: "Gēge xiàwǔ zài xuéxiào dǎqiú.", en: "Older brother plays ball at school this afternoon." }] },
+            { trad: "網球", simp: "网球", pinyin: "wǎngqiú", pos: "N", en: "tennis", img: "網球", prompt: "水彩插畫風，綠意盎然的網球場上，兩個人正拿著網球拍開心地對打網球。畫面中央上方是「網球」的標楷體大字。", sentences: [{ cn: "我和姐姐明天要去打網球。", py: "Wǒ hàn jiějie míngtiān yào qù dǎ wǎngqiú.", en: "My older sister and I are going to play tennis tomorrow." }] },
+            { trad: "棒球", simp: "-", pinyin: "bàngqiú", pos: "N", en: "baseball", img: "棒球", prompt: "水彩插畫風，熱鬧非凡的棒球場觀眾席上，許多人正興奮地看著前方的棒球比賽。畫面中央上方是「棒球」的標楷體大字。", sentences: [{ cn: "台灣人非常喜歡看棒球。", py: "Táiwān rén fēicháng xǐhuān kàn bàngqiú.", en: "Taiwanese people like watching baseball very much." }] },
+            { trad: "籃球", simp: "篮球", pinyin: "lánqiú", pos: "N", en: "basketball", img: "籃球", prompt: "水彩插畫風，一個籃球穿過籃框落下的瞬間，動態感。畫面中央上方是「籃球」的標楷體大字。", sentences: [{ cn: "弟弟常和朋友打籃球。", py: "Dìdi cháng hàn péngyǒu dǎ lánqiú.", en: "Younger brother often plays basketball with friends." }] },
+            { trad: "足球", simp: "-", pinyin: "zúqiú", pos: "N", en: "soccer", img: "足球", prompt: "水彩插畫風，一顆黑白相間的足球停在翠綠的足球場草地上。畫面中央上方是「足球」的標楷體大字。", sentences: [{ cn: "他們在草地上踢足球。", py: "Tāmen zài cǎodì shàng tī zúqiú.", en: "They are kicking a soccer ball on the grass." }] },
+            { trad: "游泳", simp: "-", pinyin: "yóuyǒng", pos: "V-sep", en: "to swim", img: "游泳", prompt: "水彩插畫風，幾位朋友從游泳池離開，正開心地走進一間古色古香的傳統茶館。畫面中央上方是「游泳」的標楷體大字。", sentences: [{ cn: "上完游泳課後，我們一起去茶館喝茶，好嗎？", py: "Shàngwán yóuyǒngkè hòu, wǒmen yìqǐ qù cháguǎn hē chá, hǎo ma?", en: "After finishing the swimming class, shall we go to the teahouse to drink tea together?" }] },
+            { trad: "常", simp: "-", pinyin: "cháng", pos: "Adv", en: "often", img: "常", prompt: "水彩插畫風，日曆上好幾天都被畫上了紅色的勾。畫面中央上方是「常」的標楷體大字。", sentences: [{ cn: "我們常去那家餐廳吃飯。", py: "Wǒmen cháng qù nà jiā cāntīng chīfàn.", en: "We often go to that restaurant to eat." }] },
+            { trad: "非常", simp: "-", pinyin: "fēicháng", pos: "Adv", en: "very, extremely", img: "非常", prompt: "水彩插畫風，一片壯麗的台灣高山風景，藍天白雲下金黃色的陽光灑落，景色非常美麗。畫面中央上方是「非常」的標楷體大字。", sentences: [{ cn: "這裡的風景非常美。", py: "Zhèli de fēngjǐng fēicháng měi.", en: "The scenery here is extremely beautiful." }] },
+            { trad: "踢", simp: "-", pinyin: "tī", pos: "V", en: "to kick to play (soccer)", img: "踢", prompt: "水彩插畫風，一雙運動鞋正用力踢向足球的側面。畫面中央上方是「踢」的標楷體大字。", sentences: [{ cn: "他踢足球踢得很好。", py: "Tā tī zúqiú tī de hěn hǎo.", en: "He kicks the soccer ball very well." }] },
+            { trad: "怎麼樣", simp: "怎么样", pinyin: "zěnmeyàng", pos: "Vs", en: "How about it? / What do you think?", img: "怎麼樣", prompt: "水彩插畫風，兩個人在咖啡廳開心地討論計畫，表情雀躍。畫面中央上方是「怎麼樣」的標楷體大字。", sentences: [{ cn: "我們晚上去看電影，怎麼樣？", py: "Wǒmen wǎnshàng qù kàn diànyǐng, zěnmeyàng?", en: "We are going to watch a movie tonight, how about it?" }] },
+            { trad: "越南", simp: "-", pinyin: "Yuènán", pos: "N", en: "Vietnam", img: "越南", prompt: "水彩插畫風，一間充滿異國情調的溫馨越南餐廳，朋友們聚在一起開心地一邊聊天一邊準備享用美食。畫面中央上方是「越南」的標楷體大字。", sentences: [{ cn: "等一下我們一起去越南餐廳吃飯，好嗎？", py: "Děng yíxià wǒmen yìqǐ qù Yuènán cāntīng chīfàn, hǎo ma?", en: "Let's go to a Vietnamese restaurant together for dinner later, okay?" }] }
+        ];
+
+        let currentIndex = 0;
+        const cardElement = document.getElementById('card');
+
+        function updateCard() {
+            const data = vocabulary[currentIndex];
+            if (!data) return;
+            
+            document.getElementById('front-text').innerText = data.trad;
+            
+            let backWordText = data.trad;
+            if (data.simp && data.simp !== "-") backWordText += ` (${data.simp})`;
+            document.getElementById('back-word').innerText = backWordText;
+            document.getElementById('back-pinyin').innerText = data.pinyin;
+            document.getElementById('back-pos').innerText = data.pos; 
+            document.getElementById('back-en-word').innerText = data.en;
+            
+            document.getElementById('word-audio-btn').onclick = (e) => { e.stopPropagation(); playSound(data.trad, data.pinyin); };
+            
+            const container = document.getElementById('sentence-container');
+            container.innerHTML = "";
+            data.sentences.forEach(s => {
+                const item = document.createElement('div');
+                item.className = 'sentence-item';
+                item.innerHTML = `
+                    <div class="sentence-content">
+                        <div class="sentence-en">${s.en}</div>
+                        <div class="sentence-cn">${s.cn}</div>
+                        <div class="sentence-pinyin">${s.py}</div>
+                    </div>
+                    <button class="audio-btn" onclick="event.stopPropagation(); playSound('${s.cn}')">🔊 Speak</button>
+                `;
+                container.appendChild(item);
+            });
+            
+            const backImg = document.getElementById('back-img');
+            backImg.src = `${data.img}.jfif`; 
+            backImg.onerror = function() { 
+                this.alt = "Prompt: " + data.prompt; 
+                this.src = "https://via.placeholder.com/300x180?text=No+Image";
+            };
+
+            document.getElementById('progress').innerText = `${currentIndex + 1} / ${vocabulary.length}`;
+            document.getElementById('prevBtn').disabled = currentIndex === 0;
+            document.getElementById('nextBtn').disabled = currentIndex === vocabulary.length - 1;
+            cardElement.classList.remove('flipped');
+        }
+
+        function playCurrentWord() {
+            const data = vocabulary[currentIndex];
+            if (data) playSound(data.trad, data.pinyin);
+        }
+
+        function shuffleCards() {
+            for (let i = vocabulary.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [vocabulary[i], vocabulary[j]] = [vocabulary[j], vocabulary[i]];
+            }
+            currentIndex = 0;
+            updateCard();
+        }
+
+        function flipCard() { cardElement.classList.toggle('flipped'); }
+        function nextCard() { if (currentIndex < vocabulary.length - 1) { currentIndex++; updateCard(); } }
+        function prevCard() { if (currentIndex > 0) { currentIndex--; updateCard(); } }
+        
+        function playSound(text, pinyin) {
+            let speechText = text.replace(/和/g, '漢'); 
+            const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=zh-TW&client=tw-ob&q=${encodeURIComponent(speechText)}`;
+            new Audio(url).play();
+        }
+        
+        updateCard();
+    </script>
+</body>
+</html>
